@@ -8,11 +8,11 @@ import { PageShell, Section } from "../components/ui";
 export default async function PreferencesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
   const { user } = await withAuth({ ensureSignedIn: true });
   const profile = await getProfile(user.id);
-  const { saved } = await searchParams;
+  const { saved, error } = await searchParams;
   // Locations saved as free text before the city list existed.
   const oldLocation = profile?.location && !CITIES.includes(profile.location) ? profile.location : "";
 
@@ -82,7 +82,12 @@ export default async function PreferencesPage({
           <div className="grid gap-4 @lg:grid-cols-2">
             <div className="@lg:col-span-2">
               <label className="label">City</label>
-              <select name="location" defaultValue={oldLocation ? "" : profile?.location} className="field">
+              <select
+                name="location"
+                required
+                defaultValue={oldLocation ? "" : profile?.location ?? ""}
+                className="field"
+              >
                 <option value="">Select…</option>
                 {CITIES.map((city) => (
                   <option key={city}>{city}</option>

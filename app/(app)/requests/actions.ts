@@ -5,7 +5,7 @@ import * as db from "@/lib/db";
 import type { PlayRequest } from "@/lib/db";
 import { currentUserId, oneOf, text } from "@/lib/action-helpers";
 import { findConflict, proposerOf, responderOf } from "@/lib/schedule";
-import { DURATIONS, formatDate, formatTime, hasArrived, hasPassed, isValidDate } from "@/lib/time";
+import { DURATIONS, formatDate, formatTime, hasPassed, hasStartTimePassed, hasMatchEnded, isValidDate} from "@/lib/time";
 
 export type RequestFormState = { error?: string; sent?: boolean };
 
@@ -22,8 +22,8 @@ function readSlot(form: FormData): Slot | string {
   const location = text(form, "location");
 
   if (!isValidDate(date)) return "Choose a date.";
-  if (hasPassed(date)) return "That date has already passed.";
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return "Choose a valid time.";
+  if (hasStartTimePassed(date, time)) return "Please choose a future date and time.";
   if (!DURATIONS.includes(duration)) return "Choose how long you want to play.";
   if (location.length > MAX_LOCATION_LENGTH) return `Location must be ${MAX_LOCATION_LENGTH} characters or less.`;
   return { date, time, duration, location };
@@ -70,7 +70,7 @@ export async function sendRequest(_prev: RequestFormState, form: FormData): Prom
     requests.some(
       (r) =>
         r.status === "pending" &&
-        !hasPassed(r.date) &&
+        !hasStartTimePassed(r.date, r.time) &&
         players.includes(r.fromUserId) &&
         players.includes(r.toUserId),
     );
@@ -173,7 +173,7 @@ export async function acceptNewTime(form: FormData) {
       !!r.reschedule &&
       r.reschedule.proposedBy !== userId &&
       (r.fromUserId === userId || r.toUserId === userId) &&
-      !hasPassed(r.reschedule.date) &&
+      !hasStartTimePassed(r.reschedule.date, r.reschedule.time) &&
       !findConflict(requests, [r.fromUserId, r.toUserId], r.reschedule, r.id),
     (r) => ({
       date: r.reschedule!.date,
@@ -198,14 +198,30 @@ export async function keepCurrentTime(form: FormData) {
   revalidateRequests();
 }
 
-// A match can be marked completed starting on the day it's scheduled.
+// Marks a match as completed, with an optional winner and score.
 export async function completeMatch(form: FormData) {
   const userId = await currentUserId();
+  const id = text(form, "id");
+  const winnerId = text(form, "winnerId");
+  const result = text(form, "result");
+
   await db.updateRequest(
-    text(form, "id"),
-    (r) => r.status === "accepted" && hasArrived(r.date) && (r.fromUserId === userId || r.toUserId === userId),
-    { status: "completed", completedAt: new Date().toISOString(), result: text(form, "result"), reschedule: undefined },
+    id,
+    (r) =>
+      r.status === "accepted" &&
+      hasMatchEnded(r.date, r.time, r.duration ?? 60) &&
+      (r.fromUserId === userId || r.toUserId === userId) &&
+      (winnerId === "" || winnerId === r.fromUserId || winnerId === r.toUserId) &&
+      (r.sport !== "Running" || winnerId === ""),
+    {
+      status: "completed",
+      completedAt: new Date().toISOString(),
+      winnerId: winnerId || undefined,
+      result,
+      reschedule: undefined,
+    },
   );
+
   revalidateRequests();
   revalidatePath("/matches");
 }

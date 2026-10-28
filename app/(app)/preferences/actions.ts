@@ -8,10 +8,15 @@ import { CITIES } from "@/lib/cities";
 
 export async function savePreferences(form: FormData) {
   const userId = await currentUserId();
+    // Require users to select a city before saving preferences.
+    const location = oneOf(CITIES, text(form, "location"));
+    if (!location) {
+      redirect("/preferences?error=city");
+    }
   await db.savePreferences(userId, {
     sports: form.getAll("sports").map(String).filter((s) => oneOf(db.SPORTS, s)),
     skillLevel: oneOf(db.SKILL_LEVELS, text(form, "skillLevel")),
-    location: oneOf(CITIES, text(form, "location")),
+    location,
     playStyle: oneOf(db.PLAY_STYLES, text(form, "playStyle")),
     preferredDistance: oneOf(db.DISTANCE_RANGES, text(form, "preferredDistance")),
     preferredGroupSize: oneOf(db.GROUP_SIZES, text(form, "preferredGroupSize")),

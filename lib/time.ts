@@ -121,3 +121,16 @@ export function hasPassed(date: string) {
   yesterday.setDate(yesterday.getDate() - 1);
   return date < toDateString(yesterday);
 }
+// Returns true if the scheduled start time is in the past.
+export function hasStartTimePassed(date: string, time: string) {
+  const scheduled = new Date(`${date}T${time}:00`);
+  return scheduled.getTime() < Date.now();
+}
+
+// Returns true once the entire activity has finished.
+export function hasMatchEnded(date: string, time: string, duration: number) {
+  const scheduled = new Date(`${date}T${time}:00`);
+  const end = new Date(scheduled.getTime() + duration * 60 * 1000);
+
+  return end.getTime() <= Date.now();
+}

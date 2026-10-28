@@ -20,7 +20,7 @@ export const SPORTS = [
 export const SKILL_LEVELS = ["Beginner", "Intermediate", "Advanced"] as const;
 export const PLAY_STYLES = ["Casual", "Competitive", "Either"] as const;
 export const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
-export const DISTANCE_RANGES = ["5 miles", "10 miles", "25 miles", "50+ miles"] as const;
+export const DISTANCE_RANGES = ["Any", "5 miles", "10 miles", "25 miles", "50+ miles"] as const;
 export const GROUP_SIZES = ["1-on-1", "Small Group", "Large Group", "Any"] as const;
 
 export type Profile = {
@@ -73,6 +73,7 @@ export type PlayRequest = {
   cancelledBy?: string;
   completedAt?: string;
   result?: string;
+  winnerId?: string; // ID of the player who won the match
 };
 
 type Data = {

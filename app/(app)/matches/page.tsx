@@ -9,6 +9,20 @@ export default async function MatchesPage() {
   const { user } = await withAuth({ ensureSignedIn: true });
   const [requests, profiles] = await Promise.all([getRequestsFor(user.id), getProfiles()]);
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? "Unknown player";
+  // Displays the match outcome from the current player's perspective.
+  const resultOf = (match: (typeof requests)[number]) => {
+   if (!match.winnerId) {
+     return match.result
+       ? `Completed · ${match.result}`
+       : "Completed";
+   }
+
+   const outcome = match.winnerId === user.id ? "Won" : "Lost";
+
+   return match.result
+     ? `${outcome} · Score: ${match.result}`
+     : outcome;
+ };
 
   const matches = requests
     .filter((r) => r.status === "completed")
@@ -34,7 +48,7 @@ export default async function MatchesPage() {
                       </span>
                       <span className="block text-sm text-slate-500">{formatDate(m.date)}</span>
                     </span>
-                    {m.result && <span className="chip hidden @md:inline-flex">{m.result}</span>}
+                    <span className="chip hidden @md:inline-flex">{resultOf(m)}</span>
                     <ChevronIcon className="size-4 shrink-0 text-slate-400 transition group-open:rotate-90" />
                   </summary>
 
@@ -45,7 +59,7 @@ export default async function MatchesPage() {
                       wide
                     />
                     <Detail label="Location" value={m.location} />
-                    <Detail label="Result" value={m.result ?? ""} />
+                    <Detail label="Result" value={resultOf(m)} />
                     <Detail label="Requested by" value={nameOf(m.fromUserId)} />
                     {m.message && <Detail label="Message" value={m.message} wide />}
                   </dl>

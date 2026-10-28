@@ -2,15 +2,8 @@ import Link from "next/link";
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { getProfiles, getRequests, type PlayRequest } from "@/lib/db";
 import { durationOf, findConflict, proposerOf, responderOf } from "@/lib/schedule";
-import { formatDate, formatShortDate, formatTime, formatTimeRange, hasArrived, hasPassed } from "@/lib/time";
-import {
-  acceptNewTime,
-  acceptRequest,
-  cancelRequest,
-  completeMatch,
-  declineRequest,
-  keepCurrentTime,
-} from "./actions";
+import { formatDate, formatShortDate, formatTime, formatTimeRange, hasPassed, hasStartTimePassed, hasMatchEnded } from "@/lib/time";
+import { acceptNewTime, acceptRequest, cancelRequest, completeMatch, declineRequest, keepCurrentTime } from "./actions";
 import ChangeTimeForm from "./ChangeTimeForm";
 import { ClockIcon } from "../components/icons";
 import { Empty, PageShell, Section } from "../components/ui";
@@ -65,7 +58,7 @@ export default async function RequestsPage() {
     <PageShell title="Play requests" description="Send, accept, decline, reschedule, and cancel play requests.">
       <RequestList title="Incoming" count={incoming.length} empty="No incoming requests.">
         {incoming.map((r) => {
-          const passed = hasPassed(r.date);
+          const passed = hasStartTimePassed(r.date, r.time);
           const conflict = conflictNote(r, r);
           return (
             <Row
@@ -150,17 +143,38 @@ export default async function RequestsPage() {
             request={r}
             who={`With ${otherPlayer(r)}`}
             status={
-              !hasArrived(r.date) && <span className="text-slate-500">You can mark it completed on match day.</span>
+              !hasMatchEnded(r.date, r.time, durationOf(r)) && (
+                <span className="text-slate-500">
+                  You can mark it completed after the match ends.
+                </span>
+              )
             }
             extra={
               <>
-                {hasArrived(r.date) && (
+                {hasMatchEnded(r.date, r.time, durationOf(r)) && (
                   <form action={completeMatch} className="mb-3 flex flex-wrap gap-2">
                     <input type="hidden" name="id" value={r.id} />
+                    {/* Running doesn't need a winner */}
+                    {r.sport !== "Running" && (
+                      <select
+                        name="winnerId"
+                        defaultValue=""
+                        className="field max-w-60 flex-1 sm:h-9"
+                      >
+                        <option value="">No winner (casual game)</option>
+                        <option value={user.id}>Me</option>
+                        <option value={r.fromUserId === user.id ? r.toUserId : r.fromUserId}>
+                          {otherPlayer(r)}
+                        </option>
+                      </select>
+                    )}
+
+                    {/* Optional score or activity details */}
                     <input
                       name="result"
                       aria-label="Result"
-                      placeholder="Result (ex: Won 21-15)"
+                      placeholder={r.sport === "Running" ? "Distance / time (optional)" : "Score (optional)"}
+                      maxLength={100}
                       className="field max-w-60 flex-1 sm:h-9"
                     />
                     <button type="submit" className="btn btn-primary btn-sm">
@@ -198,7 +212,7 @@ export default async function RequestsPage() {
   function rescheduleNotice(r: PlayRequest) {
     const proposal = r.reschedule!;
     const mine = proposal.proposedBy === user.id;
-    const passed = hasPassed(proposal.date);
+    const passed = hasStartTimePassed(proposal.date, proposal.time);
     const conflict = conflictNote(r, proposal);
     const place = proposal.location && proposal.location !== r.location ? ` at ${proposal.location}` : "";
 
