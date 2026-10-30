@@ -33,8 +33,8 @@ export default async function RequestsPage() {
     const conflict = findConflict(allRequests, [r.fromUserId, r.toUserId], slot, r.id);
     if (!conflict) return undefined;
     return conflict.fromUserId === user.id || conflict.toUserId === user.id
-      ? `Overlaps your ${conflict.sport} match with ${otherPlayer(conflict)} at ${formatTime(conflict.time)}.`
-      : `${otherPlayer(r)} already has a match then.`;
+      ? `Overlaps your ${conflict.sport} activity with ${otherPlayer(conflict)} at ${formatTime(conflict.time)}.`
+      : `${otherPlayer(r)} already has a activity then.`;
   }
 
   // Shown when the current time came from a suggestion instead of the original request.
@@ -136,7 +136,7 @@ export default async function RequestsPage() {
         })}
       </RequestList>
 
-      <RequestList title="Upcoming matches" count={upcoming.length} empty="No accepted requests yet.">
+      <RequestList title="Upcoming activities" count={upcoming.length} empty="No accepted requests yet.">
         {upcoming.map((r) => (
           <Row
             key={r.id}
@@ -145,7 +145,7 @@ export default async function RequestsPage() {
             status={
               !hasMatchEnded(r.date, r.time, durationOf(r)) && (
                 <span className="text-slate-500">
-                  You can mark it completed after the match ends.
+                  You can mark it completed after the activity ends.
                 </span>
               )
             }
@@ -161,7 +161,7 @@ export default async function RequestsPage() {
                         defaultValue=""
                         className="field max-w-60 flex-1 sm:h-9"
                       >
-                        <option value="">No winner (casual game)</option>
+                        <option value="">No winner / non-competitive activity</option>
                         <option value={user.id}>Me</option>
                         <option value={r.fromUserId === user.id ? r.toUserId : r.fromUserId}>
                           {otherPlayer(r)}

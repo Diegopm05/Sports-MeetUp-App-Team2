@@ -21,7 +21,7 @@ export default async function Landing() {
       <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 py-14 md:grid-cols-[1.1fr_0.9fr] md:px-8 md:py-20">
         <div>
           <h1 className="font-display text-5xl leading-[1.05] font-bold tracking-tight text-slate-900 md:text-6xl">
-            Find your next game<span className="text-brand-400">.</span>
+            Find your next sports meetup<span className="text-brand-400">.</span>
           </h1>
           <p className="mt-5 max-w-md text-lg leading-relaxed text-slate-600">
             Find nearby players at your skill level who are free when you are, then lock in a time to play.
