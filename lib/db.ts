@@ -99,7 +99,11 @@ function update<T>(fn: (data: Data) => T): Promise<T> {
     const data = await load();
     const result = fn(data);
     await fs.mkdir(path.dirname(DB_FILE), { recursive: true });
-    await fs.writeFile(DB_FILE, JSON.stringify(data, null, 2));
+    // Write a temp file and swap it in, so a page reading at the same moment
+    // never sees a half-written file.
+    const temp = `${DB_FILE}.tmp`;
+    await fs.writeFile(temp, JSON.stringify(data, null, 2));
+    await fs.rename(temp, DB_FILE);
     return result;
   });
   queue = run.catch(() => {});

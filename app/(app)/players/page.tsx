@@ -14,8 +14,8 @@ import {
   type Profile,
 } from "@/lib/db";
 import { CITIES, distanceMiles } from "@/lib/cities";
-import { proposerOf } from "@/lib/schedule";
-import { formatDate, formatTime, hasPassed } from "@/lib/time";
+import { durationOf, proposerOf } from "@/lib/schedule";
+import { formatDate, formatTime, hasMatchEnded, hasStartTimePassed } from "@/lib/time";
 import { CheckIcon, ChevronIcon, SearchIcon, SendIcon } from "../components/icons";
 import { Avatar, Empty, PageShell, Section } from "../components/ui";
 import RequestForm from "./RequestForm";
@@ -344,10 +344,10 @@ function RequestStatus({
   sport: string;
 }) {
   const pending = player.requests.find(
-    (r) => r.status === "pending" && !hasPassed(r.date)
+    (r) => r.status === "pending" && !hasStartTimePassed(r.date, r.time)
   );
   const upcoming = player.requests
-    .filter((r) => r.status === "accepted" && !hasPassed(r.date))
+    .filter((r) => r.status === "accepted" && !hasMatchEnded(r.date, r.time, durationOf(r)))
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const when = (r: { date: string; time: string }) =>
     `${formatDate(r.date)} at ${formatTime(r.time)}`;
