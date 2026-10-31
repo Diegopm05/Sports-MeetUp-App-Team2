@@ -5,7 +5,7 @@ import * as db from "@/lib/db";
 import type { PlayRequest } from "@/lib/db";
 import { currentUserId, oneOf, text } from "@/lib/action-helpers";
 import { findConflict, proposerOf, responderOf } from "@/lib/schedule";
-import { DURATIONS, formatDate, formatTime, hasPassed, hasStartTimePassed, hasMatchEnded, isValidDate} from "@/lib/time";
+import { DURATIONS, formatDate, formatTime, hasStartTimePassed, hasMatchEnded, isValidDate} from "@/lib/time";
 
 export type RequestFormState = { error?: string; sent?: boolean };
 
@@ -132,7 +132,7 @@ export async function acceptRequest(form: FormData) {
     (r, requests) =>
       r.status === "pending" &&
       responderOf(r) === userId &&
-      !hasPassed(r.date) &&
+      !hasStartTimePassed(r.date, r.time) &&
       !findConflict(requests, [r.fromUserId, r.toUserId], r, r.id),
     { status: "accepted" },
   );

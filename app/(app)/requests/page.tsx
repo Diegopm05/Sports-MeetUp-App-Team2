@@ -2,7 +2,7 @@ import Link from "next/link";
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { getProfiles, getRequests, type PlayRequest } from "@/lib/db";
 import { durationOf, findConflict, proposerOf, responderOf } from "@/lib/schedule";
-import { formatDate, formatShortDate, formatTime, formatTimeRange, hasPassed, hasStartTimePassed, hasMatchEnded } from "@/lib/time";
+import { formatDate, formatShortDate, formatTime, formatTimeRange, hasStartTimePassed, hasMatchEnded } from "@/lib/time";
 import { acceptNewTime, acceptRequest, cancelRequest, completeMatch, declineRequest, keepCurrentTime } from "./actions";
 import ChangeTimeForm from "./ChangeTimeForm";
 import { ClockIcon } from "../components/icons";
@@ -106,7 +106,7 @@ export default async function RequestsPage() {
         }
       >
         {sent.map((r) => {
-          const passed = hasPassed(r.date);
+          const passed = hasStartTimePassed(r.date, r.time);
           return (
             <Row
               key={r.id}

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import * as db from "@/lib/db";
 import { currentUserId, oneOf } from "@/lib/action-helpers";
+import { toMinutes } from "@/lib/time";
 
 // Returns an error message instead of throwing so the form can show it
 // (Next.js hides thrown error messages in production).
@@ -37,12 +38,13 @@ export async function addAvailability(entry: {
   // Get existing availability for this user
   const existingAvailability = await db.getAvailability(userId);
 
-  // Check for overlapping time slots
+  // Check for overlapping time slots. Compare minutes rather than strings so
+  // older entries saved without a leading zero (like "1:30") still compare right.
   const hasOverlap = existingAvailability.some((item) => {
     return (
       item.day === day &&
-      startTime < item.endTime &&
-      endTime > item.startTime
+      toMinutes(startTime) < toMinutes(item.endTime) &&
+      toMinutes(endTime) > toMinutes(item.startTime)
     );
   });
 

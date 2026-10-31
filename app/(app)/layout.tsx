@@ -1,5 +1,6 @@
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { upsertUser } from "@/lib/db";
+import { AutoRefresh } from "./components/AutoRefresh";
 import { Sidebar } from "./components/Sidebar";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -9,6 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-dvh flex-1 flex-col md:flex-row">
+      <AutoRefresh />
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
