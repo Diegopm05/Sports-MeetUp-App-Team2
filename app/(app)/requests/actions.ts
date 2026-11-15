@@ -11,6 +11,7 @@ export type RequestFormState = { error?: string; sent?: boolean };
 
 const MAX_LOCATION_LENGTH = 100;
 const MAX_MESSAGE_LENGTH = 300;
+const MAX_RESULT_LENGTH = 100;
 
 type Slot = { date: string; time: string; duration: number; location: string };
 
@@ -203,7 +204,8 @@ export async function completeMatch(form: FormData) {
   const userId = await currentUserId();
   const id = text(form, "id");
   const winnerId = text(form, "winnerId");
-  const result = text(form, "result");
+  // The form limits this too, but don't trust it.
+  const result = text(form, "result").slice(0, MAX_RESULT_LENGTH);
 
   await db.updateRequest(
     id,
