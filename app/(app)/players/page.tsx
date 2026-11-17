@@ -1,4 +1,6 @@
 import Link from "next/link";
+import RestoreSearch from "./RestoreSearch";
+import ClearFilters from "./ClearFilters";
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import {
   DAYS,
@@ -104,7 +106,9 @@ export default async function PlayersPage({
   }
 
   return (
-    <PageShell
+    <>
+      <RestoreSearch userId={user.id} />
+      <PageShell
       title="Find players"
       description="Search by sport, skill level, distance, group size, and availability."
     >
@@ -219,9 +223,7 @@ export default async function PlayersPage({
               <SearchIcon className="size-4" weight="bold" />
               Search
             </button>
-            <Link href="/players" className="btn btn-secondary">
-              Clear filters
-            </Link>
+            <ClearFilters userId={user.id} />
             <p className="w-full text-sm text-slate-500 @xl:w-auto">
               Near, distance, and group size start from your{" "}
               <Link href="/preferences" className="link">
@@ -318,6 +320,7 @@ export default async function PlayersPage({
         </Section>
       )}
     </PageShell>
+  </>
   );
 }
 
