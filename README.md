@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SportMatch
 
-## Getting Started
+Find other players to play sports with, based on sport, skill level, location, and availability. Built with Next.js, TypeScript, WorkOS AuthKit, and PostgreSQL.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Sign up, sign in, and sign out** with WorkOS AuthKit
+- **Profile**: name, username, bio, and picture, plus a public profile other players can view
+- **Sport preferences**: sports, skill level, city, travel distance, group size, and casual or competitive play
+- **Availability**: add, edit, and remove the times you're free
+- **Find players** by sport, skill level, distance, group size, and day
+- **Play requests**: send, accept, decline, cancel, and reschedule; accepted requests become scheduled matches
+- **Match history**: completed matches with the result and winner
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Running locally
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Install [Node.js](https://nodejs.org) 20+ and [PostgreSQL](https://www.postgresql.org/download/) (on a Mac, [Postgres.app](https://postgresapp.com) is the easiest).
+2. Create a database:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```bash
+   createdb sportsmatch
+   ```
 
-## Learn More
+3. Copy `.env.example` to `.env.local` and fill in the WorkOS keys from the WorkOS dashboard. Change `DATABASE_URL` if your database isn't at `postgresql://localhost:5432/sportsmatch`.
+4. Install packages and start the app:
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   npm install
+   npm run dev
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+5. Open [http://localhost:3000](http://localhost:3000).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The tables in [db/schema.sql](db/schema.sql) are created the first time the app connects, so there's no separate setup step.
 
-## Deploy on Vercel
+## Code layout
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `app/(app)/` – the signed-in pages: profile, availability, preferences, players, requests, and matches
+- `app/sign-in`, `app/sign-up`, `app/callback` – WorkOS sign-in routes
+- `lib/db.ts` – all database queries
+- `db/schema.sql` – the database tables

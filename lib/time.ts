@@ -40,9 +40,10 @@ export function to24Hour(hour: string, minute: string, period: string) {
 }
 
 // Split a 24-hour time into the hour, minute, and AM/PM dropdown values.
+// "24:00" (midnight at the end of the day) is 12:00 AM.
 export function to12HourParts(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
-  return { hour: String(hours % 12 || 12), minute: pad(minutes), period: hours >= 12 ? "PM" : "AM" };
+  return { hour: String(hours % 12 || 12), minute: pad(minutes), period: hours >= 12 && hours < 24 ? "PM" : "AM" };
 }
 
 export function toMinutes(time: string) {

@@ -54,7 +54,7 @@ function revalidateRequests() {
 export async function sendRequest(_prev: RequestFormState, form: FormData): Promise<RequestFormState> {
   const userId = await currentUserId();
   const toUserId = text(form, "toUserId");
-  const sport = oneOf(db.SPORTS, text(form, "sport"));
+  const sport = oneOf(await db.getSportNames(), text(form, "sport"));
   const message = text(form, "message");
 
   const player = toUserId && toUserId !== userId ? await db.getProfile(toUserId) : undefined;

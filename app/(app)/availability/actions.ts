@@ -5,13 +5,12 @@ import * as db from "@/lib/db";
 import { currentUserId, oneOf } from "@/lib/action-helpers";
 import { toMinutes } from "@/lib/time";
 
+type Entry = { day: string; startTime: string; endTime: string };
+
+// Adds a new time slot, or changes an existing one when `id` is given.
 // Returns an error message instead of throwing so the form can show it
 // (Next.js hides thrown error messages in production).
-export async function addAvailability(entry: {
-  day: string;
-  startTime: string;
-  endTime: string;
-}): Promise<{ error?: string }> {
+export async function saveAvailability(entry: Entry, id?: string): Promise<{ error?: string }> {
   const userId = await currentUserId();
 
   const day = oneOf(db.DAYS, entry.day);
@@ -40,8 +39,10 @@ export async function addAvailability(entry: {
 
   // Check for overlapping time slots. Compare minutes rather than strings so
   // older entries saved without a leading zero (like "1:30") still compare right.
+  // The slot being edited doesn't count.
   const hasOverlap = existingAvailability.some((item) => {
     return (
+      item.id !== id &&
       item.day === day &&
       toMinutes(startTime) < toMinutes(item.endTime) &&
       toMinutes(endTime) > toMinutes(item.startTime)
@@ -53,12 +54,11 @@ export async function addAvailability(entry: {
   }
 
   // Save valid availability
-  await db.addAvailability({
-    userId,
-    day,
-    startTime,
-    endTime,
-  });
+  if (id) {
+    await db.updateAvailability(id, { userId, day, startTime, endTime });
+  } else {
+    await db.addAvailability({ userId, day, startTime, endTime });
+  }
 
   revalidatePath("/availability");
   return {};

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { addAvailability as saveAvailability, removeAvailability as deleteAvailability } from "./actions";
-import { formatTime, to24Hour } from "@/lib/time";
+import { saveAvailability, removeAvailability as deleteAvailability } from "./actions";
+import { formatTime, to12HourParts, to24Hour } from "@/lib/time";
 import { CalendarIcon, PlusIcon } from "../components/icons";
 import { Empty, Section } from "../components/ui";
 
@@ -28,6 +28,32 @@ export default function AvailabilityForm({ availability }: { availability: Avail
   const [endPeriod, setEndPeriod] = useState("PM");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
+  // The slot being edited, if any. Otherwise the form adds a new one.
+  const [editingId, setEditingId] = useState<string>();
+
+  function setTimes(start: string, end: string) {
+    const startParts = to12HourParts(start);
+    setStartHour(startParts.hour);
+    setStartMinute(startParts.minute);
+    setStartPeriod(startParts.period);
+
+    const endParts = to12HourParts(end);
+    setEndHour(endParts.hour);
+    setEndMinute(endParts.minute);
+    setEndPeriod(endParts.period);
+  }
+
+  function startEditing(item: Availability) {
+    setError("");
+    setEditingId(item.id);
+    setDay(item.day);
+    setTimes(item.startTime, item.endTime);
+  }
+
+  function resetForm() {
+    setEditingId(undefined);
+    setTimes("12:00", "13:00");
+  }
 
   function addAvailability() {
     setError("");
@@ -53,20 +79,14 @@ export default function AvailabilityForm({ availability }: { availability: Avail
 
     startTransition(async () => {
       try {
-        const result = await saveAvailability({ day, startTime, endTime });
+        const result = await saveAvailability({ day, startTime, endTime }, editingId);
 
         if (result.error) {
           setError(result.error);
           return;
         }
 
-        setStartHour("12");
-        setStartMinute("00");
-        setStartPeriod("PM");
-
-        setEndHour("1");
-        setEndMinute("00");
-        setEndPeriod("PM");
+        resetForm();
       } catch {
         setError("Unable to save availability. Please try again.");
       }
@@ -74,13 +94,18 @@ export default function AvailabilityForm({ availability }: { availability: Avail
   }
 
   function removeAvailability(id: string) {
+    if (id === editingId) resetForm();
     startTransition(() => deleteAvailability(id));
   }
 
   // Define the UI for the page and allow users to select availability.
   return (
     <>
-      <Section side title="Add a time slot" description="Pick a day and the hours you're usually free.">
+      <Section
+        side
+        title={editingId ? "Edit time slot" : "Add a time slot"}
+        description="Pick a day and the hours you're usually free."
+      >
         <div className="grid gap-4 @lg:grid-cols-2 @4xl:grid-cols-[0.8fr_1fr_1fr]">
           <div className="@lg:col-span-2 @4xl:col-span-1">
             <label className="label">Day</label>
@@ -113,10 +138,21 @@ export default function AvailabilityForm({ availability }: { availability: Avail
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button onClick={addAvailability} disabled={pending} className="btn btn-primary">
-            <PlusIcon className="size-4" weight="bold" />
-            Add time slot
-          </button>
+          {editingId ? (
+            <>
+              <button onClick={addAvailability} disabled={pending} className="btn btn-primary">
+                Save changes
+              </button>
+              <button onClick={resetForm} disabled={pending} className="btn btn-secondary">
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button onClick={addAvailability} disabled={pending} className="btn btn-primary">
+              <PlusIcon className="size-4" weight="bold" />
+              Add time slot
+            </button>
+          )}
           {error && (
             <p role="alert" className="text-sm font-medium text-red-700">
               {error}
@@ -144,6 +180,13 @@ export default function AvailabilityForm({ availability }: { availability: Avail
                     {formatTime(item.startTime)} - {formatTime(item.endTime)}
                   </span>
                 </p>
+                <button
+                  onClick={() => startEditing(item)}
+                  disabled={item.id === editingId}
+                  className="btn btn-secondary btn-sm"
+                >
+                  Edit
+                </button>
                 <button onClick={() => removeAvailability(item.id)} className="btn btn-danger btn-sm">
                   Remove
                 </button>
