@@ -13,8 +13,9 @@ export async function savePreferences(form: FormData) {
     if (!location) {
       redirect("/preferences?error=city");
     }
+  const sportNames = await db.getSportNames();
   await db.savePreferences(userId, {
-    sports: form.getAll("sports").map(String).filter((s) => oneOf(db.SPORTS, s)),
+    sports: form.getAll("sports").map(String).filter((s) => oneOf(sportNames, s)),
     skillLevel: oneOf(db.SKILL_LEVELS, text(form, "skillLevel")),
     location,
     playStyle: oneOf(db.PLAY_STYLES, text(form, "playStyle")),

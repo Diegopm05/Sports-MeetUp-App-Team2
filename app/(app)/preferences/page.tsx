@@ -1,5 +1,5 @@
 import { withAuth } from "@workos-inc/authkit-nextjs";
-import { getProfile, PLAY_STYLES, SKILL_LEVELS, SPORTS, GROUP_SIZES, DISTANCE_RANGES } from "@/lib/db";
+import { getAllSports, getProfile, PLAY_STYLES, SKILL_LEVELS, GROUP_SIZES, DISTANCE_RANGES } from "@/lib/db";
 import { CITIES } from "@/lib/cities";
 import { savePreferences } from "./actions";
 import { CheckIcon } from "../components/icons";
@@ -11,7 +11,7 @@ export default async function PreferencesPage({
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
   const { user } = await withAuth({ ensureSignedIn: true });
-  const profile = await getProfile(user.id);
+  const [profile, sports] = await Promise.all([getProfile(user.id), getAllSports()]);
   const { saved, error } = await searchParams;
   // Locations saved as free text before the city list existed.
   const oldLocation = profile?.location && !CITIES.includes(profile.location) ? profile.location : "";
@@ -32,9 +32,10 @@ export default async function PreferencesPage({
           <fieldset>
             <legend className="sr-only">Sports</legend>
             <div className="flex flex-wrap gap-2">
-              {SPORTS.map((sport) => (
+              {sports.map(({ name: sport, description }) => (
                 <label
                   key={sport}
+                  title={description}
                   className="group inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white pr-4 pl-3 text-sm font-medium text-slate-700 transition-colors select-none hover:border-slate-400 has-[:checked]:border-brand-300 has-[:checked]:bg-brand-100 has-[:checked]:text-brand-900 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand-300"
                 >
                   <input

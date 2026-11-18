@@ -8,9 +8,9 @@ import {
   getProfile,
   getProfiles,
   getRequestsFor,
+  getSportNames,
   GROUP_SIZES,
   SKILL_LEVELS,
-  SPORTS,
   type Availability,
   type PlayRequest,
   type Profile,
@@ -51,8 +51,9 @@ export default async function PlayersPage({
 }) {
   const { user } = await withAuth({ ensureSignedIn: true });
   const filters = await searchParams;
+  const sports = await getSportNames();
 
-  const selectedSport = SPORTS.find((sport) => sport === filters.sport);
+  const selectedSport = sports.find((sport) => sport === filters.sport);
   const hasSearched = filters.search === "true";
   const shouldShowResults = hasSearched && !!selectedSport;
 
@@ -130,7 +131,7 @@ export default async function PlayersPage({
               className="field"
             >
               <option value="">Select a sport</option>
-              {SPORTS.map((sport) => (
+              {sports.map((sport) => (
                 <option key={sport} value={sport}>
                   {sport}
                 </option>
@@ -254,12 +255,15 @@ export default async function PlayersPage({
             <ul className="-my-5 divide-y divide-slate-100">
               {players.map((p) => (
                 <li key={p.id} className="flex gap-3.5 py-5">
-                  <Avatar name={p.name} />
+                  <Avatar name={p.name} imageUrl={p.profileImageUrl} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <h3 className="text-[15px] font-semibold text-slate-900">
-                        {p.name}
+                        <Link href={`/players/${encodeURIComponent(p.id)}`} className="hover:underline">
+                          {p.name}
+                        </Link>
                       </h3>
+                      {p.username && <p className="text-sm text-slate-500">@{p.username}</p>}
                       <p className="text-sm text-slate-500">
                         {[
                           p.location || "No city set",

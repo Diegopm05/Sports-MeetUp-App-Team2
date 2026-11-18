@@ -93,8 +93,15 @@ export function Empty({ children }: { children: React.ReactNode }) {
   return <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">{children}</p>;
 }
 
-// Round badge with a player's initials.
-export function Avatar({ name, small }: { name: string; small?: boolean }) {
+// Round badge with a player's picture, or their initials if they have none.
+export function Avatar({ name, imageUrl, small }: { name: string; imageUrl?: string; small?: boolean }) {
+  if (imageUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- pictures can come from any site
+      <img src={imageUrl} alt="" className={`shrink-0 rounded-full bg-slate-100 object-cover ${small ? "size-9" : "size-10"}`} />
+    );
+  }
+
   const initials = name
     .split(/\s+/)
     .filter(Boolean)

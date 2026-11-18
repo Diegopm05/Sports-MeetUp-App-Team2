@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import { signOutAction } from "../../auth/actions";
-import { CalendarIcon, SearchIcon, SendIcon, SignOutIcon, SlidersIcon, TrophyIcon } from "./icons";
+import { CalendarIcon, SearchIcon, SendIcon, SignOutIcon, SlidersIcon, TrophyIcon, UserIcon } from "./icons";
 import { Avatar, Logo } from "./ui";
 
 const NAV_ITEMS = [
+  { href: "/profile", label: "Profile", short: "Profile", icon: UserIcon },
   { href: "/availability", label: "Availability", short: "Availability", icon: CalendarIcon },
   { href: "/preferences", label: "Sport preferences", short: "Preferences", icon: SlidersIcon },
   { href: "/players", label: "Find players", short: "Players", icon: SearchIcon },
@@ -17,10 +17,8 @@ const NAV_ITEMS = [
 
 // Navigation in three sizes: a full sidebar on wide screens, an icon rail on
 // medium ones, and a top bar plus bottom tab bar on phones.
-export function Sidebar() {
+export function Sidebar({ name, imageUrl }: { name: string; imageUrl?: string }) {
   const pathname = usePathname();
-  const { user } = useAuth();
-  const name = user ? [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email : "";
 
   const signOut = (
     <form action={signOutAction}>
@@ -37,13 +35,13 @@ export function Sidebar() {
         <Link href="/availability" className="rounded-lg focus-visible:ring-3 focus-visible:ring-brand-300 focus-visible:outline-none">
           <Logo />
         </Link>
-        {user && signOut}
+        {signOut}
       </header>
 
       {/* Phones: bottom tabs */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         {NAV_ITEMS.map(({ href, short, icon: NavIcon }) => {
           const active = pathname === href;
@@ -100,15 +98,11 @@ export function Sidebar() {
           })}
         </nav>
 
-        {user && (
-          <div className="flex items-center gap-3 border-t border-slate-200 p-3 md:flex-col lg:flex-row lg:px-4">
-            <Avatar name={name} small />
-            <p title={user.email} className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 md:max-lg:hidden">
-              {name}
-            </p>
-            {signOut}
-          </div>
-        )}
+        <div className="flex items-center gap-3 border-t border-slate-200 p-3 md:flex-col lg:flex-row lg:px-4">
+          <Avatar name={name} imageUrl={imageUrl} small />
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 md:max-lg:hidden">{name}</p>
+          {signOut}
+        </div>
       </aside>
     </>
   );

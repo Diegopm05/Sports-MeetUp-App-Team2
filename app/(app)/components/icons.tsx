@@ -13,4 +13,5 @@ export {
   SignOut as SignOutIcon,
   SlidersHorizontal as SlidersIcon,
   Trophy as TrophyIcon,
+  UserCircle as UserIcon,
 } from "@phosphor-icons/react/dist/ssr";
