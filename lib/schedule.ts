@@ -48,17 +48,3 @@ export function responderOf(r: PlayRequest) {
 export function playersOf(r: PlayRequest, guests: MatchGuest[]) {
   return [r.fromUserId, r.toUserId, ...guests.filter((g) => g.requestId === r.id).map((g) => g.userId)];
 }
-
-// The first accepted match `userId` plays in, including ones they were added
-// to, that overlaps `slot`, skipping `ignoreId`.
-export function findPlayerConflict(
-  requests: PlayRequest[],
-  guests: MatchGuest[],
-  userId: string,
-  slot: Slot,
-  ignoreId?: string,
-) {
-  return requests.find(
-    (r) => r.id !== ignoreId && r.status === "accepted" && playersOf(r, guests).includes(userId) && overlaps(r, slot),
-  );
-}

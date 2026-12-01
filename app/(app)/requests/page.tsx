@@ -12,7 +12,6 @@ import {
   keepCurrentTime,
   removePlayer,
 } from "./actions";
-import AddPlayerForm from "./AddPlayerForm";
 import EventDialog from "./EventDialog";
 import ChangeTimeForm from "./ChangeTimeForm";
 import { ClockIcon, PinIcon } from "../components/icons";
@@ -263,19 +262,16 @@ export default async function RequestsPage() {
     </PageShell>
   );
 
-  // The pop-up for an upcoming match: when and where, who's coming, and a
-  // way to add more players.
+  // The pop-up for an upcoming match: when and where, and who's coming.
   function eventDetails(r: PlayRequest) {
     const players = playersOf(r, guests);
     const organizer = r.fromUserId === user.id || r.toUserId === user.id;
-    const ended = hasMatchEnded(r.date, r.time, durationOf(r));
     const role = (id: string) => {
       if (id === r.fromUserId) return "Sent the request";
       if (id === r.toUserId) return "Accepted";
       const addedBy = guestOf(r, id)?.addedBy;
       return addedBy === user.id ? "Added by you" : `Added by ${nameOf(addedBy ?? "")}`;
     };
-    const canAddFrom = profiles.filter((p) => !players.includes(p.id));
 
     return (
       <div className="space-y-5">
@@ -329,16 +325,6 @@ export default async function RequestsPage() {
           </ul>
         </div>
 
-        {!ended && (
-          <AddPlayerForm
-            // Remount after each change so the picker resets.
-            key={players.join()}
-            id={r.id}
-            sport={r.sport}
-            playsSport={canAddFrom.filter((p) => p.sports.includes(r.sport))}
-            others={canAddFrom.filter((p) => !p.sports.includes(r.sport))}
-          />
-        )}
       </div>
     );
   }
