@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import * as db from "@/lib/db";
 import type { PlayRequest } from "@/lib/db";
 import { currentUserId, oneOf, text } from "@/lib/action-helpers";
-import { findConflict, findPlayerConflict, playersOf, proposerOf, responderOf } from "@/lib/schedule";
+import { findConflict, proposerOf, responderOf } from "@/lib/schedule";
 import { DURATIONS, formatDate, formatTime, hasStartTimePassed, hasMatchEnded, isValidDate} from "@/lib/time";
 
 export type RequestFormState = { error?: string; sent?: boolean };
@@ -226,43 +226,6 @@ export async function completeMatch(form: FormData) {
 
   revalidateRequests();
   revalidatePath("/matches");
-}
-
-export type AddPlayerState = { error?: string };
-
-// Adds another player to an accepted match. Anyone already playing in it can
-// add someone, up until the match ends.
-export async function addPlayer(_prev: AddPlayerState, form: FormData): Promise<AddPlayerState> {
-  const userId = await currentUserId();
-  const id = text(form, "id");
-  const playerId = text(form, "playerId");
-
-  const player = playerId ? await db.getProfile(playerId) : undefined;
-  if (!player || player.accountStatus !== "active") return { error: "Choose a player to add." };
-
-  const canAdd = (r: PlayRequest, guests: db.MatchGuest[]) =>
-    r.status === "accepted" &&
-    !hasMatchEnded(r.date, r.time, r.duration ?? 60) &&
-    playersOf(r, guests).includes(userId) &&
-    !playersOf(r, guests).includes(playerId);
-
-  const [requests, guests] = await Promise.all([db.getRequests(), db.getMatchGuests()]);
-  const request = requests.find((r) => r.id === id);
-  if (!request || !canAdd(request, guests)) return { error: "Players can't be added to this match anymore." };
-  if (findPlayerConflict(requests, guests, playerId, request, id)) {
-    return { error: `${player.name} already has a match at that time.` };
-  }
-
-  const added = await db.addMatchGuest(
-    id,
-    playerId,
-    userId,
-    (r, current, currentGuests) => canAdd(r, currentGuests) && !findPlayerConflict(current, currentGuests, playerId, r, r.id),
-  );
-  if (!added) return { error: "Something changed. Please try again." };
-
-  revalidateRequests();
-  return {};
 }
 
 // Takes an added player off a match. The two players who made the match can

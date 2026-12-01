@@ -330,31 +330,6 @@ export async function getMatchGuests() {
   );
 }
 
-// Adds the player only if `allowed` approves it against the current requests
-// and guests.
-export async function addMatchGuest(
-  requestId: string,
-  userId: string,
-  addedBy: string,
-  allowed: (req: PlayRequest, requests: PlayRequest[], guests: MatchGuest[]) => boolean,
-) {
-  return lockedRequests(async (client, requests) => {
-    const req = requests.find((r) => r.id === requestId);
-    const guests = await query<MatchGuest>(
-      `select request_id::text as "requestId", user_id as "userId", added_by as "addedBy", created_at as "createdAt"
-       from match_guests`,
-      [],
-      client,
-    );
-    if (!req || !allowed(req, requests, guests)) return false;
-    await client.query(
-      `insert into match_guests (request_id, user_id, added_by) values ($1, $2, $3) on conflict do nothing`,
-      [requestId, userId, addedBy],
-    );
-    return true;
-  });
-}
-
 export async function removeMatchGuest(requestId: string, userId: string) {
   await query(`delete from match_guests where request_id::text = $1 and user_id = $2`, [requestId, userId]);
 }
