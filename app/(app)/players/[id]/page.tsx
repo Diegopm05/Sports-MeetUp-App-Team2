@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getAvailability, getProfile } from "@/lib/db";
+import { getAvailability, getProfile, levelFor } from "@/lib/db";
 import { formatTime } from "@/lib/time";
 import { CalendarIcon } from "../../components/icons";
 import { Avatar, Empty, PageShell, Section } from "../../components/ui";
@@ -24,9 +24,6 @@ export default async function PlayerProfilePage({ params }: { params: Promise<{ 
             <p className="mt-1 text-sm text-slate-700">{profile.bio || "No bio yet."}</p>
             <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
               <Detail label="City" value={profile.location} />
-              <Detail label="Skill" value={profile.skillLevel} />
-              <Detail label="Style" value={profile.playStyle} />
-              <Detail label="Group" value={profile.preferredGroupSize} />
               <Detail label="Travels" value={profile.preferredDistance} />
             </dl>
           </div>
@@ -37,13 +34,19 @@ export default async function PlayerProfilePage({ params }: { params: Promise<{ 
         {profile.sports.length === 0 ? (
           <Empty>No sports picked yet.</Empty>
         ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {profile.sports.map((sport) => (
-              <span key={sport} className="chip">
-                {sport}
-              </span>
-            ))}
-          </div>
+          <ul className="-my-2 divide-y divide-slate-100">
+            {profile.sports.map((sport) => {
+              const { skill, style, group } = levelFor(profile, sport);
+              return (
+                <li key={sport} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
+                  <span className="chip">{sport}</span>
+                  <span className="text-slate-700">
+                    {[skill, style, group === "Any" ? "Any group size" : group].filter(Boolean).join(", ") || "Level not set"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </Section>
 

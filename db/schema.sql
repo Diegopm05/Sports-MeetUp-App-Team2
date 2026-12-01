@@ -75,6 +75,20 @@ create table if not exists requests (
   updated_at timestamptz
 );
 
+-- Skill level, play style, and group size for each sport a player picked, e.g.
+-- {"Tennis": {"skill": "Intermediate", "style": "Casual", "group": "1-on-1"}}.
+-- Replaces the old single skill_level, play_style, and preferred_group_size,
+-- which are only read as a fallback.
+alter table profiles add column if not exists sport_levels jsonb not null default '{}';
+
+-- Uploaded profile pictures, served at /avatar/<user id>.
+create table if not exists avatars (
+  user_id text primary key references profiles (id) on delete cascade,
+  content_type text not null,
+  data bytea not null,
+  updated_at timestamptz not null default now()
+);
+
 create index if not exists availability_user_idx on availability (user_id);
 create index if not exists requests_from_idx on requests (from_user_id);
 create index if not exists requests_to_idx on requests (to_user_id);

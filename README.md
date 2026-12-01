@@ -33,6 +33,12 @@ Find other players to play sports with, based on sport, skill level, location, a
 
 The tables in [db/schema.sql](db/schema.sql) are created the first time the app connects, so there's no separate setup step.
 
+To try the app with other players, load the mock players in [db/seed.sql](db/seed.sql) (start the app once first so the tables exist). Running it again resets them.
+
+```bash
+psql sportsmatch -f db/seed.sql
+```
+
 ## Code layout
 
 - `app/(app)/` – the signed-in pages: profile, availability, preferences, players, requests, and matches

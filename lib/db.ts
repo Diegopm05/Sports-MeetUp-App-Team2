@@ -19,6 +19,9 @@ export type Sport = {
   iconUrl?: string;
 };
 
+// How someone plays one sport.
+export type SportLevel = { skill: string; style: string; group: string };
+
 export type Profile = {
   id: string; // WorkOS user id
   email: string;
@@ -29,11 +32,12 @@ export type Profile = {
   bio: string;
   profileImageUrl: string;
   sports: string[];
-  skillLevel: string;
+  sportLevels: Record<string, SportLevel>;
+  skillLevel: string; // old single skill level, only used when a sport has none
   location: string;
-  playStyle: string;
+  playStyle: string; // old single play style, only used when a sport has none
   preferredDistance: string;
-  preferredGroupSize: string;
+  preferredGroupSize: string; // old single group size, only used when a sport has none
   createdAt: string;
   updatedAt: string;
 };
@@ -150,7 +154,7 @@ export async function getSportNames() {
 const PROFILE_COLUMNS = `
   id, email, account_status as "accountStatus", last_login_at as "lastLoginAt",
   name, username, bio, profile_image_url as "profileImageUrl",
-  sports, skill_level as "skillLevel", location, play_style as "playStyle",
+  sports, sport_levels as "sportLevels", skill_level as "skillLevel", location, play_style as "playStyle",
   preferred_distance as "preferredDistance", preferred_group_size as "preferredGroupSize",
   created_at as "createdAt", updated_at as "updatedAt"`;
 
@@ -205,16 +209,49 @@ export async function updateProfile(
   }
 }
 
+// A player's skill and style for one sport. Players who saved preferences
+// before levels were per sport fall back to their old single answers.
+export function levelFor(profile: Profile, sport: string): SportLevel {
+  const level = profile.sportLevels?.[sport];
+  return {
+    skill: level?.skill ?? profile.skillLevel,
+    style: level?.style ?? profile.playStyle,
+    group: level?.group ?? profile.preferredGroupSize,
+  };
+}
+
 export async function savePreferences(
   userId: string,
-  prefs: Pick<Profile, "sports" | "skillLevel" | "location" | "playStyle" | "preferredDistance" | "preferredGroupSize">,
+  prefs: Pick<Profile, "sports" | "sportLevels" | "location" | "preferredDistance">,
 ) {
   await query(
-    `update profiles set sports = $2, skill_level = $3, location = $4, play_style = $5,
-       preferred_distance = $6, preferred_group_size = $7, updated_at = now()
+    `update profiles set sports = $2, sport_levels = $3, location = $4,
+       preferred_distance = $5, updated_at = now()
      where id = $1`,
-    [userId, prefs.sports, prefs.skillLevel, prefs.location, prefs.playStyle, prefs.preferredDistance, prefs.preferredGroupSize],
+    [userId, prefs.sports, JSON.stringify(prefs.sportLevels), prefs.location, prefs.preferredDistance],
   );
+}
+
+// Profile pictures
+
+export async function saveAvatar(userId: string, contentType: string, data: Buffer) {
+  await query(
+    `insert into avatars (user_id, content_type, data) values ($1, $2, $3)
+     on conflict (user_id) do update set content_type = $2, data = $3, updated_at = now()`,
+    [userId, contentType, data],
+  );
+}
+
+export async function getAvatar(userId: string) {
+  const [avatar] = await query<{ contentType: string; data: Buffer }>(
+    `select content_type as "contentType", data from avatars where user_id = $1`,
+    [userId],
+  );
+  return avatar;
+}
+
+export async function removeAvatar(userId: string) {
+  await query(`delete from avatars where user_id = $1`, [userId]);
 }
 
 // Availability
