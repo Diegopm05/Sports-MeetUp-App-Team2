@@ -1,12 +1,22 @@
 import Link from "next/link";
 import { withAuth } from "@workos-inc/authkit-nextjs";
-import { getProfiles, getRequests, type PlayRequest } from "@/lib/db";
-import { durationOf, findConflict, proposerOf, responderOf } from "@/lib/schedule";
+import { getMatchGuests, getProfiles, getRequests, type PlayRequest } from "@/lib/db";
+import { durationOf, findConflict, playersOf, proposerOf, responderOf } from "@/lib/schedule";
 import { formatDate, formatShortDate, formatTime, formatTimeRange, hasStartTimePassed, hasMatchEnded } from "@/lib/time";
-import { acceptNewTime, acceptRequest, cancelRequest, completeMatch, declineRequest, keepCurrentTime } from "./actions";
+import {
+  acceptNewTime,
+  acceptRequest,
+  cancelRequest,
+  completeMatch,
+  declineRequest,
+  keepCurrentTime,
+  removePlayer,
+} from "./actions";
+import AddPlayerForm from "./AddPlayerForm";
+import EventDialog from "./EventDialog";
 import ChangeTimeForm from "./ChangeTimeForm";
-import { ClockIcon } from "../components/icons";
-import { Empty, PageShell, Section } from "../components/ui";
+import { ClockIcon, PinIcon } from "../components/icons";
+import { Avatar, Empty, PageShell, Section } from "../components/ui";
 
 type Slot = { date: string; time: string; duration?: number };
 
@@ -23,9 +33,27 @@ const formKey = (r: PlayRequest) => `${r.id}-${r.updatedAt ?? r.createdAt}`;
 
 export default async function RequestsPage() {
   const { user } = await withAuth({ ensureSignedIn: true });
-  const [allRequests, profiles] = await Promise.all([getRequests(), getProfiles()]);
-  const requests = allRequests.filter((r) => r.fromUserId === user.id || r.toUserId === user.id);
+  const [allRequests, profiles, guests] = await Promise.all([getRequests(), getProfiles(), getMatchGuests()]);
+  // Your own requests, plus accepted matches someone added you to.
+  const requests = allRequests.filter(
+    (r) =>
+      r.fromUserId === user.id ||
+      r.toUserId === user.id ||
+      (r.status === "accepted" && playersOf(r, guests).includes(user.id)),
+  );
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? "Unknown player";
+  const isGuest = (r: PlayRequest) => r.fromUserId !== user.id && r.toUserId !== user.id;
+  const guestOf = (r: PlayRequest, id: string) => guests.find((g) => g.requestId === r.id && g.userId === id);
+
+  // Everyone else playing in a match, e.g. "With Maya Chen, Sam Okafor, and 2 more".
+  function withLabel(r: PlayRequest) {
+    const names = playersOf(r, guests)
+      .filter((id) => id !== user.id)
+      .map(nameOf);
+    if (names.length <= 2) return `With ${names.join(" and ")}`;
+    if (names.length === 3) return `With ${names[0]}, ${names[1]}, and ${names[2]}`;
+    return `With ${names[0]}, ${names[1]}, and ${names.length - 2} more`;
+  }
   const otherPlayer = (r: PlayRequest) => nameOf(r.fromUserId === user.id ? r.toUserId : r.fromUserId);
 
   // Explains which accepted match gets in the way of playing `r` at `slot`.
@@ -137,65 +165,92 @@ export default async function RequestsPage() {
       </RequestList>
 
       <RequestList title="Upcoming matches" count={upcoming.length} empty="No accepted requests yet.">
-        {upcoming.map((r) => (
-          <Row
-            key={r.id}
-            request={r}
-            who={`With ${otherPlayer(r)}`}
-            status={
-              !hasMatchEnded(r.date, r.time, durationOf(r)) && (
-                <span className="text-slate-500">
-                  You can mark it completed after the match ends.
-                </span>
-              )
-            }
-            extra={
-              <>
-                {hasMatchEnded(r.date, r.time, durationOf(r)) && (
-                  <form action={completeMatch} className="mb-3 flex flex-wrap gap-2">
-                    <input type="hidden" name="id" value={r.id} />
-                    {/* Running doesn't need a winner */}
-                    {r.sport !== "Running" && (
-                      <select
-                        name="winnerId"
-                        defaultValue=""
-                        className="field max-w-60 flex-1 sm:h-9"
-                      >
-                        <option value="">No winner (casual game)</option>
-                        <option value={user.id}>Me</option>
-                        <option value={r.fromUserId === user.id ? r.toUserId : r.fromUserId}>
-                          {otherPlayer(r)}
-                        </option>
-                      </select>
-                    )}
+        {upcoming.map((r) => {
+          const ended = hasMatchEnded(r.date, r.time, durationOf(r));
+          const going = playersOf(r, guests).length;
+          const goingLabel = (
+            <span className="font-medium text-brand-800">
+              {going} going · See details
+            </span>
+          );
 
-                    {/* Optional score or activity details */}
-                    <input
-                      name="result"
-                      aria-label="Result"
-                      placeholder={r.sport === "Running" ? "Distance / time (optional)" : "Score (optional)"}
-                      maxLength={100}
-                      className="field max-w-60 flex-1 sm:h-9"
-                    />
-                    <button type="submit" className="btn btn-primary btn-sm">
-                      Mark completed
-                    </button>
-                  </form>
-                )}
-                {r.reschedule && rescheduleNotice(r)}
-                <ChangeTimeForm
-                  key={formKey(r)}
-                  id={r.id}
-                  current={currentSlot(r)}
-                  label="Propose a new time"
-                  submitLabel="Send new time"
-                />
-              </>
-            }
-          >
-            <ActionButton action={cancelRequest} id={r.id} label="Cancel" />
-          </Row>
-        ))}
+          // Added players can see the match and leave it. Changing, completing,
+          // and cancelling stay with the two players who made it.
+          if (isGuest(r)) {
+            return (
+              <Row
+                key={r.id}
+                request={r}
+                who={withLabel(r)}
+                note={`${nameOf(guestOf(r, user.id)?.addedBy ?? "")} added you.`}
+                status={goingLabel}
+                details={eventDetails(r)}
+              >
+                <LeaveButton id={r.id} userId={user.id} />
+              </Row>
+            );
+          }
+
+          return (
+            <Row
+              key={r.id}
+              request={r}
+              who={withLabel(r)}
+              status={
+                <>
+                  {goingLabel}
+                  {!ended && <span className="block text-slate-500">You can mark it completed after the match ends.</span>}
+                </>
+              }
+              details={eventDetails(r)}
+              extra={
+                <>
+                  {ended && (
+                    <form action={completeMatch} className="mb-3 flex flex-wrap gap-2">
+                      <input type="hidden" name="id" value={r.id} />
+                      {/* Running doesn't need a winner */}
+                      {r.sport !== "Running" && (
+                        <select
+                          name="winnerId"
+                          defaultValue=""
+                          className="field max-w-60 flex-1 sm:h-9"
+                        >
+                          <option value="">No winner (casual game)</option>
+                          <option value={user.id}>Me</option>
+                          <option value={r.fromUserId === user.id ? r.toUserId : r.fromUserId}>
+                            {otherPlayer(r)}
+                          </option>
+                        </select>
+                      )}
+
+                      {/* Optional score or activity details */}
+                      <input
+                        name="result"
+                        aria-label="Result"
+                        placeholder={r.sport === "Running" ? "Distance / time (optional)" : "Score (optional)"}
+                        maxLength={100}
+                        className="field max-w-60 flex-1 sm:h-9"
+                      />
+                      <button type="submit" className="btn btn-primary btn-sm">
+                        Mark completed
+                      </button>
+                    </form>
+                  )}
+                  {r.reschedule && rescheduleNotice(r)}
+                  <ChangeTimeForm
+                    key={formKey(r)}
+                    id={r.id}
+                    current={currentSlot(r)}
+                    label="Propose a new time"
+                    submitLabel="Send new time"
+                  />
+                </>
+              }
+            >
+              <ActionButton action={cancelRequest} id={r.id} label="Cancel" />
+            </Row>
+          );
+        })}
       </RequestList>
 
       <RequestList title="Declined & cancelled" count={closed.length} empty="Nothing here.">
@@ -207,6 +262,86 @@ export default async function RequestsPage() {
       </RequestList>
     </PageShell>
   );
+
+  // The pop-up for an upcoming match: when and where, who's coming, and a
+  // way to add more players.
+  function eventDetails(r: PlayRequest) {
+    const players = playersOf(r, guests);
+    const organizer = r.fromUserId === user.id || r.toUserId === user.id;
+    const ended = hasMatchEnded(r.date, r.time, durationOf(r));
+    const role = (id: string) => {
+      if (id === r.fromUserId) return "Sent the request";
+      if (id === r.toUserId) return "Accepted";
+      const addedBy = guestOf(r, id)?.addedBy;
+      return addedBy === user.id ? "Added by you" : `Added by ${nameOf(addedBy ?? "")}`;
+    };
+    const canAddFrom = profiles.filter((p) => !players.includes(p.id));
+
+    return (
+      <div className="space-y-5">
+        <div className="pr-10">
+          <h2 className="font-display text-xl font-bold tracking-tight">{r.sport}</h2>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
+            <ClockIcon className="size-4 shrink-0" />
+            {when(r)}
+          </p>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
+            <PinIcon className="size-4 shrink-0" />
+            {r.location || "Location not set"}
+          </p>
+          {r.message && <p className="mt-2 text-sm text-slate-600 italic">&ldquo;{r.message}&rdquo;</p>}
+          {r.reschedule && (
+            <p className="mt-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900">
+              {r.reschedule.proposedBy === user.id ? "You asked" : `${nameOf(r.reschedule.proposedBy)} asked`} to move
+              this to {when(r.reschedule)}.
+            </p>
+          )}
+        </div>
+
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900">Who&apos;s coming ({players.length})</h3>
+          <ul className="mt-2 divide-y divide-slate-100">
+            {players.map((id) => {
+              const p = profiles.find((profile) => profile.id === id);
+              const removable = !!guestOf(r, id) && (organizer || id === user.id);
+              return (
+                <li key={id} className="flex items-center gap-3 py-2.5">
+                  <Avatar name={p?.name ?? "?"} imageUrl={p?.profileImageUrl} small />
+                  <div className="min-w-0 flex-1 text-sm">
+                    <Link href={`/players/${encodeURIComponent(id)}`} className="font-semibold text-slate-900 hover:underline">
+                      {nameOf(id)}
+                    </Link>
+                    {id === user.id && <span className="text-slate-500"> (you)</span>}
+                    <span className="block text-slate-500">{role(id)}</span>
+                  </div>
+                  {removable && (
+                    <form action={removePlayer}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <input type="hidden" name="playerId" value={id} />
+                      <button type="submit" className="btn btn-secondary btn-sm">
+                        {id === user.id ? "Leave" : "Remove"}
+                      </button>
+                    </form>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        {!ended && (
+          <AddPlayerForm
+            // Remount after each change so the picker resets.
+            key={players.join()}
+            id={r.id}
+            sport={r.sport}
+            playsSport={canAddFrom.filter((p) => p.sports.includes(r.sport))}
+            others={canAddFrom.filter((p) => !p.sports.includes(r.sport))}
+          />
+        )}
+      </div>
+    );
+  }
 
   // A new time one player suggested for an accepted match.
   function rescheduleNotice(r: PlayRequest) {
@@ -270,6 +405,7 @@ function Row({
   note,
   status,
   extra,
+  details,
   muted,
   children,
 }: {
@@ -278,30 +414,44 @@ function Row({
   note?: string;
   status?: React.ReactNode;
   extra?: React.ReactNode;
+  details?: React.ReactNode; // shown in a pop-up when the row is pressed
   muted?: boolean;
   children: React.ReactNode;
 }) {
+  // Spans rather than paragraphs, so this can sit inside the pop-up's button.
+  const summary = (
+    <>
+      <span className="block">
+        <span className="block font-semibold text-slate-900">{formatShortDate(r.date)}</span>
+        <span className="mt-0.5 flex items-center gap-1 text-sm whitespace-nowrap text-slate-500 tabular-nums">
+          <ClockIcon className="size-4 shrink-0" />
+          {formatTimeRange(r.time, durationOf(r))}
+        </span>
+      </span>
+
+      <span className="block min-w-0 space-y-1 text-sm">
+        <span className="block font-semibold text-slate-900">{r.sport}</span>
+        <span className="block text-slate-600">
+          {who}
+          {r.location && ` · ${r.location}`}
+        </span>
+        {note && <span className="block text-slate-600">{note}</span>}
+        {r.message && <span className="block text-slate-600 italic">&ldquo;{r.message}&rdquo;</span>}
+        {status && <span className="block">{status}</span>}
+      </span>
+    </>
+  );
+
   return (
     <li className={`py-4 ${muted ? "opacity-70" : ""}`}>
       <div className="grid gap-x-6 gap-y-3 @2xl:grid-cols-[10.5rem_1fr_auto]">
-        <div>
-          <p className="font-semibold text-slate-900">{formatShortDate(r.date)}</p>
-          <p className="mt-0.5 flex items-center gap-1 text-sm whitespace-nowrap text-slate-500 tabular-nums">
-            <ClockIcon className="size-4 shrink-0" />
-            {formatTimeRange(r.time, durationOf(r))}
-          </p>
-        </div>
-
-        <div className="min-w-0 space-y-1 text-sm">
-          <p className="font-semibold text-slate-900">{r.sport}</p>
-          <p className="text-slate-600">
-            {who}
-            {r.location && ` · ${r.location}`}
-          </p>
-          {note && <p className="text-slate-600">{note}</p>}
-          {r.message && <p className="text-slate-600 italic">&ldquo;{r.message}&rdquo;</p>}
-          {status && <p>{status}</p>}
-        </div>
+        {details ? (
+          <EventDialog title={`${r.sport} on ${formatShortDate(r.date)}`} summary={summary}>
+            {details}
+          </EventDialog>
+        ) : (
+          summary
+        )}
 
         <div className="flex flex-wrap items-start gap-2 @2xl:justify-end">{children}</div>
       </div>
@@ -326,6 +476,18 @@ function ActionButton({
       <input type="hidden" name="id" value={id} />
       <button type="submit" className={`btn btn-sm ${primary ? "btn-primary" : "btn-secondary"}`}>
         {label}
+      </button>
+    </form>
+  );
+}
+
+function LeaveButton({ id, userId }: { id: string; userId: string }) {
+  return (
+    <form action={removePlayer}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="playerId" value={userId} />
+      <button type="submit" className="btn btn-secondary btn-sm">
+        Leave
       </button>
     </form>
   );

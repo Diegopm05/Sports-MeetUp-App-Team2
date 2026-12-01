@@ -7,6 +7,10 @@
 -- every kind of search result: exact matches, close matches (a level apart, a
 -- different play style or group size), players too far apart in level to show,
 -- players far away, one with no city, and one with the old single skill level.
+--
+-- Every real account also gets an incoming request from Maya and an upcoming
+-- match with Jordan that Chris was added to, so sign in once before running
+-- this.
 
 begin;
 
@@ -98,5 +102,17 @@ insert into availability (user_id, day, start_time, end_time) values
   ('mock_15', 'Tuesday', '17:00', '19:00'),
   ('mock_16', 'Monday', '07:00', '09:00'),
   ('mock_16', 'Thursday', '07:00', '09:00');
+
+-- Requests with every real account, a few days from now.
+insert into requests (from_user_id, to_user_id, sport, date, time, duration, location, message, status)
+select 'mock_01', id, 'Basketball', current_date + 3, '18:00', 90, 'Watson Park', 'Run a few games after work?', 'pending'
+from profiles where id not like 'mock\_%';
+
+insert into requests (from_user_id, to_user_id, sport, date, time, duration, location, message, status)
+select 'mock_02', id, 'Basketball', current_date + 2, '17:30', 90, 'Mountain View Community Center', 'Bring a ball if you can.', 'accepted'
+from profiles where id not like 'mock\_%';
+
+insert into match_guests (request_id, user_id, added_by)
+select id, 'mock_11', 'mock_02' from requests where from_user_id = 'mock_02' and status = 'accepted';
 
 commit;

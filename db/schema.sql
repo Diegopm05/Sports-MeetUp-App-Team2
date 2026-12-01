@@ -89,6 +89,16 @@ create table if not exists avatars (
   updated_at timestamptz not null default now()
 );
 
+-- Extra players added to an accepted match. The two players who made the
+-- request are on the request itself, not here.
+create table if not exists match_guests (
+  request_id uuid not null references requests (id) on delete cascade,
+  user_id text not null references profiles (id) on delete cascade,
+  added_by text not null references profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (request_id, user_id)
+);
+
 create index if not exists availability_user_idx on availability (user_id);
 create index if not exists requests_from_idx on requests (from_user_id);
 create index if not exists requests_to_idx on requests (to_user_id);

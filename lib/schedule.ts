@@ -1,4 +1,4 @@
-import type { PlayRequest } from "./db";
+import type { MatchGuest, PlayRequest } from "./db";
 import { DEFAULT_DURATION, toMinutes } from "./time";
 
 type Slot = { date: string; time: string; duration?: number };
@@ -42,4 +42,23 @@ export function proposerOf(r: PlayRequest) {
 
 export function responderOf(r: PlayRequest) {
   return proposerOf(r) === r.fromUserId ? r.toUserId : r.fromUserId;
+}
+
+// Everyone playing in a match: the two players who made it, then anyone added.
+export function playersOf(r: PlayRequest, guests: MatchGuest[]) {
+  return [r.fromUserId, r.toUserId, ...guests.filter((g) => g.requestId === r.id).map((g) => g.userId)];
+}
+
+// The first accepted match `userId` plays in, including ones they were added
+// to, that overlaps `slot`, skipping `ignoreId`.
+export function findPlayerConflict(
+  requests: PlayRequest[],
+  guests: MatchGuest[],
+  userId: string,
+  slot: Slot,
+  ignoreId?: string,
+) {
+  return requests.find(
+    (r) => r.id !== ignoreId && r.status === "accepted" && playersOf(r, guests).includes(userId) && overlaps(r, slot),
+  );
 }
