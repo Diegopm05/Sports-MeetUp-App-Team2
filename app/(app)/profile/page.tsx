@@ -3,13 +3,14 @@ import { withAuth } from "@workos-inc/authkit-nextjs";
 import { getProfile } from "@/lib/db";
 import { updateProfile } from "./actions";
 import { CheckIcon } from "../components/icons";
-import { Avatar, PageShell, Section } from "../components/ui";
+import { PageShell, Section } from "../components/ui";
+import AvatarUpload from "./AvatarUpload";
 
 const ERRORS: Record<string, string> = {
   name: "Enter your name.",
   username: "Usernames are 3-20 characters: lowercase letters, numbers, and underscores.",
   taken: "That username is taken. Try another one.",
-  image: "The picture link must start with http:// or https://.",
+  image: "That picture couldn't be uploaded. Try a different photo.",
 };
 
 export default async function ProfilePage({
@@ -81,23 +82,8 @@ export default async function ProfilePage({
           </div>
         </Section>
 
-        <Section side title="Picture" description="A link to a photo of you. Leave it empty to show your initials.">
-          <div className="flex items-center gap-4">
-            <Avatar name={profile?.name ?? ""} imageUrl={profile?.profileImageUrl} />
-            <div className="min-w-0 flex-1">
-              <label htmlFor="profileImageUrl" className="label">
-                Picture URL
-              </label>
-              <input
-                id="profileImageUrl"
-                name="profileImageUrl"
-                type="url"
-                placeholder="https://…"
-                defaultValue={profile?.profileImageUrl}
-                className="field"
-              />
-            </div>
-          </div>
+        <Section side title="Picture" description="A photo of you. Without one, players see your initials.">
+          <AvatarUpload name={profile?.name ?? ""} imageUrl={profile?.profileImageUrl} />
         </Section>
 
         <div className="flex flex-wrap items-center justify-end gap-3 py-7">

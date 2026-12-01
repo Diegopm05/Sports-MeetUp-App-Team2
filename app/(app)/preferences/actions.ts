@@ -14,13 +14,22 @@ export async function savePreferences(form: FormData) {
       redirect("/preferences?error=city");
     }
   const sportNames = await db.getSportNames();
+  const sports = form.getAll("sports").map(String).filter((s) => oneOf(sportNames, s));
+  const sportLevels = Object.fromEntries(
+    sports.map((sport) => [
+      sport,
+      {
+        skill: oneOf(db.SKILL_LEVELS, text(form, `skill:${sport}`)),
+        style: oneOf(db.PLAY_STYLES, text(form, `style:${sport}`)),
+        group: oneOf(db.GROUP_SIZES, text(form, `group:${sport}`)),
+      },
+    ]),
+  );
   await db.savePreferences(userId, {
-    sports: form.getAll("sports").map(String).filter((s) => oneOf(sportNames, s)),
-    skillLevel: oneOf(db.SKILL_LEVELS, text(form, "skillLevel")),
+    sports,
+    sportLevels,
     location,
-    playStyle: oneOf(db.PLAY_STYLES, text(form, "playStyle")),
     preferredDistance: oneOf(db.DISTANCE_RANGES, text(form, "preferredDistance")),
-    preferredGroupSize: oneOf(db.GROUP_SIZES, text(form, "preferredGroupSize")),
   });
   revalidatePath("/preferences");
   redirect("/preferences?saved=1");
